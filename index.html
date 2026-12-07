@@ -139,17 +139,17 @@
 
             <!-- 지도 / 목록 전환 버튼 -->
             <button onclick="toggleViewMode()" id="view-toggle-btn" class="shrink-0 px-3 py-1 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200 hover:bg-indigo-100 transition flex items-center gap-1.5">
-                <i id="view-toggle-icon" class="fa-solid fa-list-ul"></i>
-                <span id="view-toggle-text">목록</span>
+                <i id="view-toggle-icon" class="fa-solid fa-table-columns"></i>
+                <span id="view-toggle-text">지도+목록</span>
             </button>
         </div>
     </header>
 
-    <!-- 메인 컨텐츠 영역 (지도 뷰 + 목록 뷰) -->
-    <main class="relative flex-1 w-full overflow-hidden">
+    <!-- 메인 컨텐츠 영역 (지도 뷰 + 반반 목록 뷰) -->
+    <main id="main-content" class="relative flex-1 w-full overflow-hidden flex flex-col">
         
         <!-- 1. 인터랙티브 지도 뷰 -->
-        <div id="map-container" class="w-full h-full relative z-10">
+        <div id="map-container" class="w-full h-full relative z-10 transition-all duration-300 shrink-0">
             <div id="map" class="w-full h-full"></div>
             
             <!-- 지도 우측 상단 전체 보기 복귀 플로팅 버튼 -->
@@ -164,8 +164,8 @@
             </div>
         </div>
 
-        <!-- 2. 목록(리스트) 비교 뷰 -->
-        <div id="list-container" class="hidden absolute inset-0 z-20 bg-slate-100 overflow-y-auto px-4 pt-3 pb-24 space-y-3">
+        <!-- 2. 하단 목록(리스트) 비교 뷰 (반반 뷰 전용) -->
+        <div id="list-container" class="hidden flex-1 w-full z-20 bg-slate-100 border-t-2 border-slate-300/80 shadow-[0_-4px_16px_rgba(0,0,0,0.06)] overflow-y-auto px-3.5 pt-3 pb-10 space-y-2.5">
             <!-- 자바스크립트로 카드 리스트 렌더링 -->
         </div>
 
@@ -182,17 +182,20 @@
                 </button>
             </div>
 
-            <!-- 숙소명 & 좋아요 버튼 -->
-            <div class="flex items-start justify-between gap-3 mb-2">
-                <div>
-                    <h2 id="sheet-name" class="text-xl font-black text-slate-900 tracking-tight">숙소 이름</h2>
-                    <p id="sheet-address" class="text-xs text-slate-500 mt-1 flex items-center gap-1">
-                        <i class="fa-solid fa-location-dot text-slate-400"></i> <span>주소 정보</span>
-                    </p>
+            <!-- 숙소 썸네일 & 숙소명 & 좋아요 버튼 -->
+            <div class="flex items-center justify-between gap-3 mb-2">
+                <div class="flex items-center gap-3 min-w-0">
+                    <img id="sheet-image" src="" alt="숙소 미리보기" class="w-16 h-16 rounded-2xl object-cover bg-slate-100 shrink-0 border border-slate-200/80 shadow-xs" onerror="this.src='https://placehold.co/200x200/e2e8f0/475569?text=STAY'">
+                    <div class="min-w-0">
+                        <h2 id="sheet-name" class="text-lg font-black text-slate-900 tracking-tight truncate">숙소 이름</h2>
+                        <p id="sheet-address" class="text-xs text-slate-500 mt-1 flex items-center gap-1 truncate">
+                            <i class="fa-solid fa-location-dot text-slate-400 shrink-0"></i> <span class="truncate">주소 정보</span>
+                        </p>
+                    </div>
                 </div>
 
                 <!-- 실시간 공유 하트 버튼 -->
-                <button id="sheet-heart-btn" onclick="toggleHeartCurrent()" class="shrink-0 flex flex-col items-center justify-center bg-rose-50 hover:bg-rose-100 border border-rose-200 px-3.5 py-2 rounded-2xl transition active:scale-90">
+                <button id="sheet-heart-btn" onclick="toggleHeartCurrent()" class="shrink-0 flex flex-col items-center justify-center bg-rose-50 hover:bg-rose-100 border border-rose-200 px-3 py-2 rounded-2xl transition active:scale-90">
                     <i id="sheet-heart-icon" class="fa-regular fa-heart text-rose-500 text-lg"></i>
                     <span id="sheet-heart-count" class="text-[11px] font-extrabold text-rose-600 mt-0.5">0</span>
                 </button>
@@ -278,17 +281,17 @@
     </div>
 
     <!-- 토스트 알림 메시지 -->
-    <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-[2000] bg-slate-900/90 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-lg opacity-0 pointer-events-none transition-opacity duration-300 whitespace-nowrap">
+    <div id="toast" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-[1100] bg-slate-900/90 text-white text-xs font-bold px-4 py-2.5 rounded-full shadow-lg pointer-events-none opacity-0 transition-opacity duration-300 whitespace-nowrap">
         알림 메시지
     </div>
 
-    <!-- Firebase SDK (실시간 하트 및 숙소 동기화) -->
+    <!-- Firebase SDK & 앱 로직 -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
         import { getFirestore, collection, doc, setDoc, updateDoc, onSnapshot, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
-        // 초기 숙소 데이터 (표 기반 6곳 + 정확한 좌표 매핑)
+        // 초기 숙소 데이터 (표 기반 6곳 + 정확한 좌표 + 분위기 맞춤 대표 사진 매핑)
         const INITIAL_ACCOMMODATIONS = [
             {
                 id: "stay_1",
@@ -297,6 +300,7 @@
                 address: "강원 강릉시 강동면 안인진길 34-22",
                 price: 141000,
                 url: "https://calendar.marginauto.kr/reserve?co_id=nina&checkin=2026-12-21&checkout=2026-12-22",
+                image: "https://images.unsplash.com/photo-1510798831971-661eb04b3739?auto=format&fit=crop&w=400&q=80",
                 lat: 37.7327,
                 lng: 128.9839,
                 likedBy: [],
@@ -309,6 +313,7 @@
                 address: "강원특별자치도 강릉시 주문진읍 주문리 5",
                 price: 149000,
                 url: "https://naver.me/GvcyOMLr",
+                image: "https://images.unsplash.com/photo-1613490493576-7fde63acd811?auto=format&fit=crop&w=400&q=80",
                 lat: 37.8931,
                 lng: 128.8295,
                 likedBy: [],
@@ -321,6 +326,7 @@
                 address: "강원 강릉시 사천면 해안로 1044-16",
                 price: 129000,
                 url: "https://naver.me/5zvEDpZ8",
+                image: "https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=400&q=80",
                 lat: 37.8344,
                 lng: 128.8758,
                 likedBy: [],
@@ -333,6 +339,7 @@
                 address: "강원 강릉시 해안로 376",
                 price: 199000,
                 url: "https://naver.me/xgNScv40",
+                image: "https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=400&q=80",
                 lat: 37.7981,
                 lng: 128.9163,
                 likedBy: [],
@@ -345,6 +352,7 @@
                 address: "강원 동해시 일출로 369 동해하루스테이",
                 price: 169000,
                 url: "https://naver.me/G8s44jTB",
+                image: "https://images.unsplash.com/photo-1522708323590-d24dbb6b0267?auto=format&fit=crop&w=400&q=80",
                 lat: 37.5562,
                 lng: 129.1154,
                 likedBy: [],
@@ -357,11 +365,19 @@
                 address: "강원 동해시 일출로 401 1층",
                 price: 160000,
                 url: "https://naver.me/52R5jLIx",
+                image: "https://images.unsplash.com/photo-1499793983690-e29da59ef1c2?auto=format&fit=crop&w=400&q=80",
                 lat: 37.5588,
                 lng: 129.1147,
                 likedBy: [],
                 order: 6
             }
+        ];
+
+        // 신규 숙소 추가 시 사용할 랜덤 감성 숙소 이미지 풀
+        const FALLBACK_STAY_IMAGES = [
+            "https://images.unsplash.com/photo-1566073771259-6a8506099945?auto=format&fit=crop&w=400&q=80",
+            "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?auto=format&fit=crop&w=400&q=80",
+            "https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?auto=format&fit=crop&w=400&q=80"
         ];
 
         // 전역 상태 변수
@@ -390,11 +406,24 @@
         // 앱 ID 및 Firebase 초기화
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'gangneung-donghae-trip-2026';
         
+        // ✅ Vercel 온라인 실시간 공유용 Firebase 설정 (apiKey 적용 완료)
+        // 아래 projectId와 appId 두 칸만 Firebase 콘솔의 설정값으로 채워주세요!
+        const MY_FIREBASE_CONFIG = {
+            apiKey: "AIzaSyAwvBO64FvZ0ldb5oZb9V2egfGbSrCe_Gk",
+            authDomain: "YOUR_PROJECT_ID.firebaseapp.com", // 선택사항 (projectId와 동일)
+            projectId: "YOUR_PROJECT_ID", // 👈 Firebase 프로젝트 ID 입력 필수
+            appId: "YOUR_APP_ID"          // 👈 Firebase 웹 앱 ID 입력 필수
+        };
+
         async function initFirebase() {
             try {
-                // 환경변수 제공 시 사용, 외부 Vercel 배포 시에도 동작하도록 폴백 구성
-                if (typeof __firebase_config !== 'undefined') {
-                    const firebaseConfig = JSON.parse(__firebase_config);
+                // 환경변수 제공 시 우선 사용, 없으면 위 MY_FIREBASE_CONFIG 사용
+                const hasCustomConfig = MY_FIREBASE_CONFIG.projectId !== "YOUR_PROJECT_ID" && MY_FIREBASE_CONFIG.appId !== "YOUR_APP_ID";
+                const firebaseConfig = typeof __firebase_config !== 'undefined' 
+                    ? JSON.parse(__firebase_config) 
+                    : (hasCustomConfig ? MY_FIREBASE_CONFIG : null);
+
+                if (firebaseConfig) {
                     const app = initializeApp(firebaseConfig);
                     const auth = getAuth(app);
                     db = getFirestore(app);
@@ -408,12 +437,13 @@
                     isFirebaseReady = true;
                     setupRealtimeSync();
                 } else {
-                    // Vercel 단독 배포 환경에서 별도 설정 없이 열었을 때 안내
-                    document.getElementById('sync-status').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> 로컬 모드`;
+                    // projectId, appId 입력 전 안내 표시
+                    document.getElementById('sync-status').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span> 로컬 모드 (ID 입력필요)`;
                     document.getElementById('sync-status').className = "text-[10px] px-2 py-1 rounded-full bg-amber-50 text-amber-700 font-semibold flex items-center gap-1 border border-amber-200";
                 }
             } catch (error) {
                 console.error("동기화 초기화 오류:", error);
+                document.getElementById('sync-status').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> 연결 오류`;
             }
         }
 
@@ -523,20 +553,20 @@
                             ${priceMan}
                             ${heartHtml}
                            </div>`,
-                    iconSize: [68, 32],
-                    iconAnchor: [34, 16]
+                    iconSize: [64, 32],
+                    iconAnchor: [32, 16]
                 });
 
-                const marker = L.marker([stay.lat, stay.lng], { icon });
-                marker.on('click', (e) => {
-                    L.DomEvent.stopPropagation(e);
-                    selectStay(stay.id);
-                });
-                markersLayer.addLayer(marker);
+                const marker = L.marker([stay.lat, stay.lng], { icon })
+                    .addTo(markersLayer)
+                    .on('click', (e) => {
+                        L.DomEvent.stopPropagation(e);
+                        selectStay(stay.id);
+                    });
             });
         }
 
-        // 목록(리스트) 카드 렌더링
+        // 목록(리스트) 카드 렌더링 (반반 뷰용 썸네일 포함 카드)
         function renderListView(stays) {
             const container = document.getElementById('list-container');
             if (stays.length === 0) {
@@ -549,42 +579,53 @@
                 const isLiked = likes.includes(visitorId);
                 const perPerson = Math.round(stay.price / 4).toLocaleString();
                 const badgeColor = stay.region === '강릉' ? 'bg-blue-100 text-blue-700' : 'bg-emerald-100 text-emerald-700';
+                const isSelected = stay.id === selectedStayId;
+                const imgUrl = stay.image || FALLBACK_STAY_IMAGES[0];
 
                 return `
-                <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-200/80 transition active:scale-[0.99]">
-                    <div class="flex items-start justify-between gap-2">
-                        <div>
-                            <div class="flex items-center gap-1.5 mb-1">
-                                <span class="px-2 py-0.5 rounded text-[11px] font-extrabold ${badgeColor}">${stay.region}</span>
-                                <h3 class="font-extrabold text-base text-slate-900">${stay.name}</h3>
-                            </div>
-                            <p class="text-xs text-slate-500 flex items-center gap-1">
-                                <i class="fa-solid fa-location-dot text-slate-400"></i> ${stay.address}
-                            </p>
+                <div onclick="focusOnMap('${stay.id}', false)" class="bg-white rounded-2xl p-3 shadow-xs border ${isSelected ? 'border-rose-400 ring-2 ring-rose-100' : 'border-slate-200/80'} transition cursor-pointer">
+                    <div class="flex gap-3">
+                        <!-- 숙소 썸네일 사진 -->
+                        <div class="relative w-20 h-20 rounded-xl overflow-hidden shrink-0 bg-slate-100 border border-slate-100">
+                            <img src="${imgUrl}" alt="${stay.name}" class="w-full h-full object-cover" onerror="this.src='https://placehold.co/200x200/e2e8f0/475569?text=STAY'">
+                            <span class="absolute top-1 left-1 px-1.5 py-0.5 rounded text-[10px] font-extrabold shadow-xs ${badgeColor}">${stay.region}</span>
                         </div>
-                        <button onclick="toggleHeart('${stay.id}')" class="flex items-center gap-1 px-2.5 py-1.5 rounded-xl border ${isLiked ? 'bg-rose-50 border-rose-200 text-rose-600' : 'bg-slate-50 border-slate-200 text-slate-500'} text-xs font-extrabold transition active:scale-90">
-                            <i class="${isLiked ? 'fa-solid text-rose-500' : 'fa-regular'} fa-heart"></i>
-                            <span>${likes.length}</span>
-                        </button>
+
+                        <!-- 숙소 정보 & 하트 -->
+                        <div class="flex-1 min-w-0 flex flex-col justify-between">
+                            <div class="flex items-start justify-between gap-1.5">
+                                <div class="min-w-0">
+                                    <h3 class="font-extrabold text-[15px] text-slate-900 truncate">${stay.name}</h3>
+                                    <p class="text-[11px] text-slate-500 truncate mt-0.5">
+                                        <i class="fa-solid fa-location-dot text-slate-400 mr-0.5"></i>${stay.address}
+                                    </p>
+                                </div>
+                                <button onclick="event.stopPropagation(); toggleHeart('${stay.id}')" class="shrink-0 flex items-center gap-1 px-2 py-1 rounded-lg border ${isLiked ? 'bg-rose-50 border-rose-200 text-rose-600' : 'bg-slate-50 border-slate-200 text-slate-500'} text-xs font-extrabold transition active:scale-90">
+                                    <i class="${isLiked ? 'fa-solid text-rose-500' : 'fa-regular'} fa-heart"></i>
+                                    <span>${likes.length}</span>
+                                </button>
+                            </div>
+
+                            <div class="flex items-end justify-between mt-2">
+                                <div>
+                                    <span class="text-sm font-black text-slate-900">${stay.price.toLocaleString()}원</span>
+                                    <span class="text-[11px] font-bold text-blue-600 ml-1 bg-blue-50 px-1.5 py-0.5 rounded">인당 ${perPerson}원</span>
+                                </div>
+                            </div>
+                        </div>
                     </div>
 
-                    <div class="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between">
-                        <div>
-                            <span class="text-xs text-slate-400 line-through mr-1 hidden"></span>
-                            <span class="text-base font-black text-slate-900">${stay.price.toLocaleString()}원</span>
-                            <span class="text-xs font-bold text-blue-600 ml-1.5 bg-blue-50 px-2 py-0.5 rounded-md">4인 인당 ${perPerson}원</span>
-                        </div>
-                        <div class="flex items-center gap-1.5">
-                            <button onclick="focusOnMap('${stay.id}')" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">
-                                핀위치
-                            </button>
-                            <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(stay.address + ' ' + stay.name)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold">
-                                구글맵
-                            </a>
-                            <a href="${stay.url || '#'}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold">
-                                예약
-                            </a>
-                        </div>
+                    <!-- 하단 바로가기 버튼 바 -->
+                    <div class="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-end gap-1.5" onclick="event.stopPropagation()">
+                        <button onclick="focusOnMap('${stay.id}', true)" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-bold flex items-center gap-1">
+                            <i class="fa-solid fa-location-crosshairs text-blue-600"></i> 지도상세
+                        </button>
+                        <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(stay.address + ' ' + stay.name)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold">
+                            구글맵
+                        </a>
+                        <a href="${stay.url || '#'}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold">
+                            예약보기
+                        </a>
                     </div>
                 </div>
                 `;
@@ -598,17 +639,19 @@
             if (!stay) return;
 
             renderMarkers(getFilteredStays());
+            if (isListView) renderListView(getFilteredStays());
             updateBottomSheetContent(id);
 
-            // 지도 부드럽게 이동 (바텀시트 공간 고려해 약간 아래쪽 중심)
-            map.flyTo([stay.lat - 0.015, stay.lng], 13, { duration: 0.6 });
+            // 반반 뷰일 때는 지도 높이가 절반이므로 중심 보정값을 줄여서 핀이 정확히 중앙에 오도록 이동
+            const latOffset = isListView ? 0.004 : 0.015;
+            map.flyTo([stay.lat - latOffset, stay.lng], 13, { duration: 0.6 });
 
             const sheet = document.getElementById('detail-sheet');
             sheet.classList.remove('closed');
             sheet.classList.add('open');
         };
 
-        // 바텀시트 내부 텍스트 업데이트
+        // 바텀시트 내부 텍스트 및 이미지 업데이트
         function updateBottomSheetContent(id) {
             const stay = accommodations.find(s => s.id === id);
             if (!stay) return;
@@ -619,45 +662,92 @@
                 ? 'px-2.5 py-0.5 rounded-md text-xs font-extrabold bg-blue-100 text-blue-700'
                 : 'px-2.5 py-0.5 rounded-md text-xs font-extrabold bg-emerald-100 text-emerald-700';
 
+            document.getElementById('sheet-image').src = stay.image || FALLBACK_STAY_IMAGES[0];
             document.getElementById('sheet-name').textContent = stay.name;
             document.getElementById('sheet-address').querySelector('span').textContent = stay.address;
             document.getElementById('sheet-price').textContent = stay.price.toLocaleString() + '원';
             document.getElementById('sheet-per-person').textContent = Math.round(stay.price / 4).toLocaleString() + '원';
+            document.getElementById('sheet-link').href = stay.url || '#';
+            document.getElementById('sheet-gmap-link').href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(stay.address + ' ' + stay.name)}`;
 
-            // 구글맵 바로가기 링크 설정 (길찾기 및 주변 정보 확인)
-            const gmapBtn = document.getElementById('sheet-gmap-link');
-            gmapBtn.href = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(stay.address + ' ' + stay.name)}`;
-
-            const linkBtn = document.getElementById('sheet-link');
-            if (stay.url) {
-                linkBtn.href = stay.url;
-                linkBtn.classList.remove('opacity-50', 'pointer-events-none');
-            } else {
-                linkBtn.href = `https://map.naver.com/v5/search/${encodeURIComponent(stay.name)}`;
-            }
-
-            // 하트 상태 반영
             const likes = stay.likedBy || [];
             const isLiked = likes.includes(visitorId);
             const heartIcon = document.getElementById('sheet-heart-icon');
-            heartIcon.className = isLiked 
-                ? 'fa-solid fa-heart text-rose-500 text-lg animate-heart' 
-                : 'fa-regular fa-heart text-rose-500 text-lg';
-            document.getElementById('sheet-heart-count').textContent = likes.length;
+            const heartCount = document.getElementById('sheet-heart-count');
+
+            heartCount.textContent = likes.length;
+            if (isLiked) {
+                heartIcon.className = 'fa-solid fa-heart text-rose-500 text-lg animate-heart';
+            } else {
+                heartIcon.className = 'fa-regular fa-heart text-rose-500 text-lg';
+            }
         }
 
+        // 바텀시트 닫기
         window.closeBottomSheet = function() {
             selectedStayId = null;
             const sheet = document.getElementById('detail-sheet');
             sheet.classList.remove('open');
             sheet.classList.add('closed');
             renderMarkers(getFilteredStays());
+            if (isListView) renderListView(getFilteredStays());
         };
 
-        // 하트 토글 (실시간 Firestore 반영)
+        // 현재 선택된 숙소 하트 토글
         window.toggleHeartCurrent = function() {
-            if (selectedStayId) {
-                toggleHeart(selectedStayId);
+            if (!selectedStayId) return;
+            toggleHeart(selectedStayId);
+        };
+
+        // 지도 단독 뷰 <-> 지도+목록 반반(Split) 뷰 전환
+        window.toggleViewMode = function() {
+            isListView = !isListView;
+            const mapContainer = document.getElementById('map-container');
+            const listEl = document.getElementById('list-container');
+            const iconEl = document.getElementById('view-toggle-icon');
+            const textEl = document.getElementById('view-toggle-text');
+
+            closeBottomSheet();
+
+            if (isListView) {
+                // 상단 44% 지도 + 하단 56% 목록 반반 분할
+                mapContainer.classList.remove('h-full');
+                mapContainer.classList.add('h-[44%]');
+                listEl.classList.remove('hidden');
+                iconEl.className = 'fa-solid fa-expand';
+                textEl.textContent = '큰지도';
+            } else {
+                // 전체 지도 뷰 복귀
+                mapContainer.classList.remove('h-[44%]');
+                mapContainer.classList.add('h-full');
+                listEl.classList.add('hidden');
+                iconEl.className = 'fa-solid fa-table-columns';
+                textEl.textContent = '지도+목록';
+            }
+
+            // 지도 컨테이너 높이 애니메이션 완료 후 타일 영역 재계산 및 전체 핀 맞추기
+            setTimeout(() => {
+                if (map) {
+                    map.invalidateSize();
+                    fitAllMarkers();
+                }
+            }, 320);
+        };
+
+        // 목록에서 카드 또는 '지도상세' 클릭 시 상단 지도 핀 이동
+        window.focusOnMap = function(id, openSheet = true) {
+            selectedStayId = id;
+            const stay = accommodations.find(s => s.id === id);
+            if (!stay) return;
+
+            renderMarkers(getFilteredStays());
+            if (isListView) renderListView(getFilteredStays());
+
+            if (openSheet) {
+                selectStay(id);
+            } else {
+                // 바텀시트는 열지 않고 상단 반반 지도에서 해당 위치만 부드럽게 포커싱
+                map.flyTo([stay.lat, stay.lng], 14, { duration: 0.5 });
             }
         };
 
@@ -732,32 +822,6 @@
             showToast(`정렬 변경: ${label.textContent}`);
         };
 
-        // 지도 / 목록 뷰 전환
-        window.toggleViewMode = function() {
-            isListView = !isListView;
-            const listEl = document.getElementById('list-container');
-            const iconEl = document.getElementById('view-toggle-icon');
-            const textEl = document.getElementById('view-toggle-text');
-
-            if (isListView) {
-                closeBottomSheet();
-                listEl.classList.remove('hidden');
-                iconEl.className = 'fa-solid fa-map-location-dot';
-                textEl.textContent = '지도';
-            } else {
-                listEl.classList.add('hidden');
-                iconEl.className = 'fa-solid fa-list-ul';
-                textEl.textContent = '목록';
-                setTimeout(() => map.invalidateSize(), 100);
-            }
-        };
-
-        // 목록에서 '지도위치' 클릭 시
-        window.focusOnMap = function(id) {
-            if (isListView) toggleViewMode();
-            setTimeout(() => selectStay(id), 150);
-        };
-
         // 주소 클립보드 복사 (iframe 안전 방식)
         window.copyCurrentAddress = function() {
             const stay = accommodations.find(s => s.id === selectedStayId);
@@ -820,6 +884,7 @@
 
             const coords = await geocodeAddress(address, region);
             const newId = 'stay_' + Date.now();
+            const randomImg = FALLBACK_STAY_IMAGES[accommodations.length % FALLBACK_STAY_IMAGES.length];
             const newStay = {
                 id: newId,
                 region,
@@ -827,6 +892,7 @@
                 address,
                 price,
                 url,
+                image: randomImg,
                 lat: coords.lat,
                 lng: coords.lng,
                 likedBy: [visitorId], // 추가한 사람 기본 하트
@@ -849,7 +915,6 @@
             closeAddModal();
             showToast(`🎉 '${name}' 숙소가 추가되었습니다!`);
             
-            if (isListView) toggleViewMode();
             setTimeout(() => selectStay(newId), 200);
         };
 
